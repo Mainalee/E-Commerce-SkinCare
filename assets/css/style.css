@@ -642,3 +642,202 @@ button:disabled {
         transition: none !important;
     }
 }
+
+/* =====================================
+   GLOWCART CHECKOUT PAGE
+===================================== */
+
+.cart-page {
+    max-width: 850px;
+    width: 90%;
+    margin: 35px auto;
+    padding: 30px;
+    background: #ffffff;
+    border-radius: 14px;
+    box-shadow: 0 4px 20px rgba(30, 64, 90, 0.08);
+}
+
+/* Checkout headings */
+
+body > h1,
+body > h2 {
+    text-align: center;
+    color: #176b87;
+}
+
+body > h1 {
+    margin-top: 35px;
+    font-size: 32px;
+}
+
+body > h2 {
+    font-size: 21px;
+    color: #398b72;
+    margin-bottom: 25px;
+}
+
+/* Individual cart products */
+
+.cart-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 22px 5px;
+    border-bottom: 1px solid #e5eeee;
+}
+
+.cart-item h3 {
+    color: #176b87;
+    margin-bottom: 10px;
+    font-size: 19px;
+}
+
+.cart-item p {
+    color: #64748b;
+    margin: 6px 0;
+    font-size: 14px;
+}
+
+/* Quantity controls */
+
+.cart-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.cart-controls form {
+    margin: 0;
+}
+
+.cart-controls button {
+    background: #e5f4f0;
+    color: #247b68;
+    border: 1px solid #c9e7df;
+    border-radius: 7px;
+    padding: 8px 13px;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.cart-controls button:hover {
+    background: #ccece2;
+}
+
+.cart-controls span {
+    min-width: 25px;
+    text-align: center;
+    font-weight: 600;
+    color: #263b50;
+}
+
+/* Remove button */
+
+.cart-controls .remove-button {
+    background: #fff0f0;
+    color: #d9534f;
+    border: 1px solid #f5d0d0;
+    font-size: 13px;
+}
+
+.cart-controls .remove-button:hover {
+    background: #ffe0e0;
+}
+
+/* Grand total */
+
+.cart-total {
+    text-align: right;
+    color: #247b68;
+    font-size: 23px;
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid #e5eeee;
+}
+
+/* Continue shopping */
+
+.cart-page a {
+    
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.cart-page a:hover {
+    color: #319b7c;
+    text-decoration: underline;
+}
+
+/* Confirm order */
+
+.buy-now-button {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    margin-top: 15px;
+    background: linear-gradient(135deg, #176b87, #299b78);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.buy-now-button:hover {
+    opacity: 0.9;
+    transform: translateY(-2px);
+}
+
+/* Success and error messages */
+
+.cart-page p[style*="green"] {
+    background: #e9f8ef;
+    color: #21834d !important;
+    padding: 13px;
+    border-radius: 7px;
+}
+
+.cart-page p[style*="red"] {
+    background: #fff0f0;
+    color: #d64545 !important;
+    padding: 13px;
+    border-radius: 7px;
+}
+
+/* Empty cart */
+
+.cart-page > p {
+    line-height: 1.6;
+}
+
+/* Responsive design */
+
+@media (max-width: 600px) {
+
+    .cart-page {
+        width: 95%;
+        padding: 18px;
+        box-sizing: border-box;
+    }
+
+    .cart-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .cart-controls {
+        flex-wrap: wrap;
+    }
+
+    .cart-total {
+        font-size: 19px;
+    }
+
+    body > h1 {
+        font-size: 26px;
+    }
+}
