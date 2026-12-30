@@ -1,10 +1,12 @@
+
 <?php
 
 $conn = mysqli_connect(
     "localhost",
     "root",
     "",
-    "skincare_db"
+    "skincare_db",
+    3307
 );
 
 if (!$conn) {
