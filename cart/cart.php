@@ -153,9 +153,9 @@ if (!empty($_SESSION['cart'])) {
         Total: Rs. <?php echo number_format($total, 2); ?>
     </h2>
 
-    <a href="../checkout.php" class="checkout-button">
-        Proceed to Checkout
-    </a>
+    <a href="../checkout/process_checkout.php" class="checkout-button">
+    Proceed to Checkout
+</a>
 
 <?php
 } else {
