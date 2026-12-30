@@ -1,44 +1,42 @@
 
 <?php
+session_start();
 require_once '../config/database.php';
 
-// Fetch all categories
-$categoryQuery = "SELECT * FROM categories";
-$categories = mysqli_query($conn, $categoryQuery);
+// Initialize cart
+if (!isset($_SESSION['cart'])) {
+    $_SESSION['cart'] = [];
+}
 
-// Get search and category values
+// Fetch categories
+$categoryResult = mysqli_query($conn, "SELECT * FROM categories");
+
+// Search and filter
 $search = $_GET['search'] ?? '';
 $category = $_GET['category'] ?? '';
 
-// Fetch products with category names
 $sql = "SELECT products.*, categories.category_name
         FROM products
-        JOIN categories
-        ON products.category_id = categories.category_id
-        WHERE (products.product_name LIKE ?
-        OR products.description LIKE ?)";
+        JOIN categories ON products.category_id = categories.category_id
+        WHERE (products.product_name LIKE ? OR products.description LIKE ?)";
 
-// Apply category filter
-if ($category !== '' && ctype_digit($category)) {
+if ($category != '') {
     $sql .= " AND products.category_id = ?";
 }
 
 $stmt = mysqli_prepare($conn, $sql);
-
 $searchTerm = "%" . $search . "%";
 
-if ($category !== '' && ctype_digit($category)) {
-    $categoryId = (int)$category;
-    mysqli_stmt_bind_param($stmt, "ssi", $searchTerm, $searchTerm, $categoryId);
+if ($category != '') {
+    mysqli_stmt_bind_param($stmt, "ssi", $searchTerm, $searchTerm, $category);
 } else {
     mysqli_stmt_bind_param($stmt, "ss", $searchTerm, $searchTerm);
 }
 
-// Execute query
 mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 
-// Product images mapped using product IDs
+// Product images
 $images = [
     1 => 'gentle.jpg',
     2 => 'cleanser.jpg',
@@ -48,7 +46,7 @@ $images = [
     6 => 'mattespf.jpg',
     7 => 'vcserum.jpg',
     8 => 'hyaluronic.jpg',
-    9 => 'liquidf.jpg',
+    9 => 'foundation.jpg',
     10 => 'tint.jpg',
     11 => 'miceller.jpg',
     12 => 'repaircream.jpg',
@@ -56,113 +54,119 @@ $images = [
     14 => 'niacinamide.jpg',
     15 => 'compact.jpg'
 ];
+
+// Cart item count
+$cartCount = array_sum($_SESSION['cart']);
 ?>
 
 <!DOCTYPE html>
-<html lang="en">
-
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Skincare - Product Catalog</title>
-
+    <title>Skincare Store</title>
     <link rel="stylesheet" href="../assets/css/style.css">
 </head>
 
 <body>
 
-    <h1>Skincare Store</h1>
-    <h2>Our Products</h2>
+<h1>Skincare Store</h1>
+<h2>Our Products</h2>
 
-    <!-- Search and Category Filter -->
-    <form method="GET">
+<form method="GET" class="search-form">
+    <input
+        type="text"
+        name="search"
+        placeholder="Search products..."
+        value="<?php echo htmlspecialchars($search); ?>"
+    >
 
-        <input
-            type="text"
-            name="search"
-            placeholder="Search products..."
-            value="<?php echo htmlspecialchars($search); ?>"
-        >
+    <select name="category">
+        <option value="">All Categories</option>
 
-        <select name="category">
+        <?php while ($cat = mysqli_fetch_assoc($categoryResult)) { ?>
+            <option value="<?php echo $cat['category_id']; ?>"
+                <?php if ($category == $cat['category_id']) echo 'selected'; ?>>
+                <?php echo htmlspecialchars($cat['category_name']); ?>
+            </option>
+        <?php } ?>
+    </select>
 
-            <option value="">All Categories</option>
+    <button type="submit">Search</button>
+</form>
 
-            <?php while ($cat = mysqli_fetch_assoc($categories)) { ?>
+<div class="products">
 
-                <option
-                    value="<?php echo $cat['category_id']; ?>"
-                    <?php echo ($category == $cat['category_id']) ? 'selected' : ''; ?>
+    <?php if (mysqli_num_rows($result) > 0) { ?>
+
+        <?php while ($row = mysqli_fetch_assoc($result)) { ?>
+
+            <div class="product-card">
+
+                <img
+                    src="../assets/images/<?php echo htmlspecialchars($images[$row['product_id']] ?? ''); ?>"
+                    alt="<?php echo htmlspecialchars($row['product_name']); ?>"
                 >
-                    <?php echo htmlspecialchars($cat['category_name']); ?>
-                </option>
 
-            <?php } ?>
+                <h3><?php echo htmlspecialchars($row['product_name']); ?></h3>
 
-        </select>
+                <p><?php echo htmlspecialchars($row['description']); ?></p>
 
-        <button type="submit">Search</button>
+                <p>Category: <?php echo htmlspecialchars($row['category_name']); ?></p>
 
-    </form>
+                <p>Rs. <?php echo number_format($row['price'], 2); ?></p>
 
-    <!-- Display Products -->
-    <div class="products">
+                <p>Stock: <?php echo (int)$row['stock']; ?></p>
 
-        <?php if (mysqli_num_rows($result) > 0) { ?>
+                <div class="product-actions">
 
-            <?php while ($row = mysqli_fetch_assoc($result)) { ?>
+                    <!-- Add to Cart: icon only -->
+                    <form method="POST" action="../cart/cart.php">
+                        <input type="hidden" name="product_id"
+                               value="<?php echo (int)$row['product_id']; ?>">
 
-                <div class="product-card">
+                        <button
+                            type="submit"
+                            name="add_to_cart"
+                            class="cart-icon-button"
+                            title="Add to Cart"
+                            aria-label="Add to Cart"
+                            <?php echo ($row['stock'] <= 0) ? 'disabled' : ''; ?>
+                        >🛒</button>
+                    </form>
 
-                    <!-- Product Image -->
-                    <?php if (isset($images[$row['product_id']])) { ?>
+                    <!-- Buy Now -->
+                    <form method="POST" action="../cart/cart.php">
+                        <input type="hidden" name="product_id"
+                               value="<?php echo (int)$row['product_id']; ?>">
 
-                        <img
-                            src="../assets/images/<?php echo htmlspecialchars($images[$row['product_id']]); ?>"
-                            alt="<?php echo htmlspecialchars($row['product_name']); ?>"
+                        <button
+                            type="submit"
+                            name="buy_now"
+                            class="buy-now-button"
+                            <?php echo ($row['stock'] <= 0) ? 'disabled' : ''; ?>
                         >
-
-                    <?php } ?>
-
-                    <!-- Product Details -->
-                    <h3>
-                        <?php echo htmlspecialchars($row['product_name']); ?>
-                    </h3>
-
-                    <p>
-                        <?php echo htmlspecialchars($row['description'] ?? ''); ?>
-                    </p>
-
-                    <p>
-                        Category: <?php echo htmlspecialchars($row['category_name']); ?>
-                    </p>
-
-                    <p>
-                        Price: Rs. <?php echo htmlspecialchars($row['price']); ?>
-                    </p>
-
-                    <p>
-                        Stock: <?php echo htmlspecialchars($row['stock']); ?>
-                    </p>
+                            Buy Now
+                        </button>
+                    </form>
 
                 </div>
 
-            <?php } ?>
-
-        <?php } else { ?>
-
-            <p>No products found.</p>
+            </div>
 
         <?php } ?>
 
-    </div>
+    <?php } else { ?>
+
+        <p>No products found.</p>
+
+    <?php } ?>
+
+</div>
+
+<!-- Floating Cart Icon -->
+<a href="../cart/cart.php" class="floating-cart" title="View Cart">
+    🛒
+    <span class="cart-count"><?php echo $cartCount; ?></span>
+</a>
 
 </body>
-
 </html>
-
-<?php
-mysqli_stmt_close($stmt);
-mysqli_close($conn);
-?>
