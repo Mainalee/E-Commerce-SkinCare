@@ -40,7 +40,7 @@ $result = mysqli_stmt_get_result($stmt);
 
 // Product images mapped using product IDs
 $images = [
-    1 => 'facewash.jpg',
+    1 => 'gentle.jpg',
     2 => 'cleanser.jpg',
     3 => 'moisturizer.jpg',
     4 => 'aloe.jpg',
@@ -48,7 +48,7 @@ $images = [
     6 => 'mattespf.jpg',
     7 => 'vcserum.jpg',
     8 => 'hyaluronic.jpg',
-    9 => 'foundation.jpg',
+    9 => 'liquidf.jpg',
     10 => 'tint.jpg',
     11 => 'miceller.jpg',
     12 => 'repaircream.jpg',
