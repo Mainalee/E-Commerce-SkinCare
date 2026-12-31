@@ -13,7 +13,7 @@ function sendWelcomeEmail($email)
         $mail->addAddress($email);
 
         $mail->isHTML(true);
-        $mail->Subject = 'Welcome to SAKI! 💚';
+        $mail->Subject = 'Welcome to SAKI!';
 
         $mail->Body = '
         <div style="font-family: Arial, sans-serif; background: #eaf3ed; padding: 30px;">
@@ -23,7 +23,7 @@ function sendWelcomeEmail($email)
                 <h1 style="color: #315f49;">SAKI</h1>
 
                 <h2 style="color: #315f49;">
-                    Welcome to SAKI! 💚
+                    Welcome to SAKI!
                 </h2>
 
                 <p style="color: #555; line-height: 1.6;">
