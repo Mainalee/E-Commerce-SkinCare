@@ -60,6 +60,7 @@ if ($categoryResult) {
     <meta name="description" content="Discover kind, everyday skincare at SAKI. Explore your skincare essentials and find your daily dose of glow.">
     <title>SAKI | Safe &amp; Kind Skincare</title>
     <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/newsletter.css">
     <style>
         body.home-page { padding: 0; background: #FFFAFC; }
         .home-header { position: sticky; top: 0; z-index: 1000; background: rgba(255,255,255,.96); border-bottom: 1px solid #F0E1E7; box-shadow: 0 5px 18px rgba(169,87,115,.06); backdrop-filter: blur(12px); }
@@ -131,11 +132,12 @@ if ($categoryResult) {
             .home-bottom-banner { flex-direction: column; align-items: flex-start; }
         }
     </style>
-    /* This is to link the style in the newsletter part  */
-    <link rel="stylesheet" href="assets/css/newsletter.css">
+
 </head>
+
 <body class="home-page">
 <header class="home-header">
+    
     <nav class="home-nav" aria-label="Main navigation">
         <a class="home-logo" href="index.php" aria-label="SAKI home">SAKI<span>SAFE &amp; KIND.</span></a>
         <div class="home-nav-links">
@@ -265,7 +267,9 @@ if ($categoryResult) {
 <footer class="home-footer">
     <strong>SAKI</strong>
     <p>SAFE &amp; KIND. &nbsp;|&nbsp; Your daily dose of glow.</p>
+    <p>SA: Sadhana, KI: Krishika </p>
     <p>&copy; <?php echo date('Y'); ?> SAKI. All rights reserved.</p>
+    
 </footer>
 
 <!-- Floating Cart -->
