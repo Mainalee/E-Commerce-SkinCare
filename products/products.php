@@ -89,9 +89,11 @@ $cartCount = array_sum($_SESSION['cart']);
 
         <!-- Navigation Links -->
         <nav class="nav-links">
+             <a href="../index.php" class="nav-link">Home</a>
+
             <a href="products.php" class="nav-link active">Products</a>
 
-            <a href="../cart/cart.php" class="nav-link">Cart</a>
+            <a href="../cart/cart.php" class="nav-link">Cart </a>
 
             <a href="../auth/login.php" class="nav-link">Login</a>
 
