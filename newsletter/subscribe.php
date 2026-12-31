@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require_once 'send_email.php';
 
             if (sendWelcomeEmail($email)) {
-                $message = "Thank you for subscribing to SAKI! 💚 Check your inbox for our welcome email.";
+                $message = "Thank you for subscribing to SAKI! Check your inbox for our welcome email.";
             } else {
                 $message = "You are subscribed successfully, but we couldn't send your welcome email.";
             }
