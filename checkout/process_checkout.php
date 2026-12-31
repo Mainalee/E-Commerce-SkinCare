@@ -1,480 +1,327 @@
-
 <?php
 session_start();
-
 require_once __DIR__ . '/../config/database.php';
 
-// Initialize cart
-if (!isset($_SESSION['cart'])) {
+if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
 }
 
-$message = "";
-$messageType = "";
+$message = '';
+$messageType = '';
 
-// ========================================
-// UPDATE CART QUANTITY
-// ========================================
-
-if (isset($_POST['update_cart'])) {
-
-    $id = (int)$_POST['product_id'];
-    $action = $_POST['action'] ?? '';
-
-    if (isset($_SESSION['cart'][$id])) {
-
-        if ($action === 'increase') {
-
-            $stmt = mysqli_prepare(
-                $conn,
-                "SELECT stock FROM products WHERE product_id = ?"
-            );
-
-            mysqli_stmt_bind_param($stmt, "i", $id);
-            mysqli_stmt_execute($stmt);
-
-            $product = mysqli_fetch_assoc(
-                mysqli_stmt_get_result($stmt)
-            );
-
-            if ($product &&
-                $_SESSION['cart'][$id] < $product['stock']) {
-
-                $_SESSION['cart'][$id]++;
-
-            } else {
-                $_SESSION['checkout_error'] =
-                    "Sorry, no more stock available.";
-            }
-
-        } elseif ($action === 'decrease') {
-
-            $_SESSION['cart'][$id]--;
-
-            if ($_SESSION['cart'][$id] <= 0) {
-                unset($_SESSION['cart'][$id]);
-            }
-        }
-    }
-
-    header("Location: checkout.php");
-    exit;
-}
-
-// ========================================
-// REMOVE PRODUCT FROM CART
-// ========================================
-
-if (isset($_POST['remove'])) {
-
-    $id = (int)$_POST['product_id'];
-
-    unset($_SESSION['cart'][$id]);
-
-    header("Location: checkout.php");
-    exit;
-}
-
-// ========================================
-// CONFIRM ORDER / CHECKOUT PROCESSING
-// ========================================
-
-if (isset($_POST['confirm_order'])) {
-
+/* =====================================
+   CONFIRM ORDER
+   All order and stock changes are handled
+   in one transaction so failures roll back.
+===================================== */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_order'])) {
     if (empty($_SESSION['cart'])) {
-
-        $_SESSION['checkout_error'] = "Your cart is empty!";
-
-        header("Location: checkout.php");
+        $_SESSION['checkout_error'] = 'Your cart is empty.';
+        header('Location: process_checkout.php');
         exit;
     }
 
-    // Check login
     if (!isset($_SESSION['user_id'])) {
-
-        header("Location: auth/login.php");
+        header('Location: ../auth/login.php');
         exit;
     }
+
+    $transactionStarted = false;
 
     try {
+        if (!mysqli_begin_transaction($conn)) {
+            throw new Exception('Unable to start the order transaction.');
+        }
+        $transactionStarted = true;
 
-        // Start transaction
-        mysqli_begin_transaction($conn);
-
-        $user_id = (int)$_SESSION['user_id'];
-        $total = 0;
-        $cartItems = [];
-
-        // Fetch products and lock their stock rows
-        // Sorting IDs helps reduce deadlock risk.
+        $userId = (int) $_SESSION['user_id'];
         $cart = $_SESSION['cart'];
         ksort($cart);
 
-        foreach ($cart as $id => $quantity) {
+        $verifiedItems = [];
+        $orderTotal = 0;
 
-            $id = (int)$id;
-            $quantity = (int)$quantity;
+        /* Lock product rows and verify stock before inserting the order. */
+        $productStmt = mysqli_prepare(
+            $conn,
+            'SELECT product_id, product_name, price, stock
+             FROM products
+             WHERE product_id = ?
+             FOR UPDATE'
+        );
 
-            if ($quantity <= 0) {
-                throw new Exception("Invalid product quantity.");
+        if (!$productStmt) {
+            throw new Exception('Could not prepare product validation.');
+        }
+
+        foreach ($cart as $productId => $quantity) {
+            $productId = (int) $productId;
+            $quantity = (int) $quantity;
+
+            if ($productId <= 0 || $quantity <= 0) {
+                throw new Exception('The cart contains an invalid product quantity.');
             }
 
-            $stmt = mysqli_prepare(
-                $conn,
-                "SELECT product_id, product_name, price, stock
-                 FROM products
-                 WHERE product_id = ?
-                 FOR UPDATE"
-            );
-
-            mysqli_stmt_bind_param($stmt, "i", $id);
-            mysqli_stmt_execute($stmt);
-
-            $result = mysqli_stmt_get_result($stmt);
+            mysqli_stmt_bind_param($productStmt, 'i', $productId);
+            mysqli_stmt_execute($productStmt);
+            $result = mysqli_stmt_get_result($productStmt);
             $product = mysqli_fetch_assoc($result);
 
             if (!$product) {
-                throw new Exception("A product in your cart no longer exists.");
+                throw new Exception('A product in your cart is no longer available.');
             }
 
-            // Check stock
-            if ($product['stock'] < $quantity) {
-
+            if ((int) $product['stock'] < $quantity) {
                 throw new Exception(
-                    "Insufficient stock for " .
-                    $product['product_name'] .
-                    ". Available stock: " .
-                    $product['stock']
+                    'Not enough stock for ' . $product['product_name'] .
+                    '. Available quantity: ' . (int) $product['stock'] . '.'
                 );
             }
 
             $product['quantity'] = $quantity;
+            $product['line_total'] = (float) $product['price'] * $quantity;
+            $orderTotal += $product['line_total'];
+            $verifiedItems[] = $product;
+        }
+        mysqli_stmt_close($productStmt);
 
-            $cartItems[] = $product;
-
-            $total += $product['price'] * $quantity;
+        if (empty($verifiedItems)) {
+            throw new Exception('Your cart is empty.');
         }
 
-        // Check cart again
-        if (empty($cartItems)) {
-            throw new Exception("Your cart is empty!");
-        }
-
-        // ========================================
-        // INSERT INTO ORDERS TABLE
-        // ========================================
-
-        $stmt = mysqli_prepare(
+        /* Create the order record. */
+        $orderStmt = mysqli_prepare(
             $conn,
-            "INSERT INTO orders
-             (user_id, total_amount, status)
+            "INSERT INTO orders (user_id, total_amount, status)
              VALUES (?, ?, 'Pending')"
         );
 
-        mysqli_stmt_bind_param(
-            $stmt,
-            "id",
-            $user_id,
-            $total
-        );
+        if (!$orderStmt) {
+            throw new Exception('Could not prepare the order.');
+        }
 
-        mysqli_stmt_execute($stmt);
+        mysqli_stmt_bind_param($orderStmt, 'id', $userId, $orderTotal);
+        mysqli_stmt_execute($orderStmt);
+        $orderId = mysqli_insert_id($conn);
+        mysqli_stmt_close($orderStmt);
 
-        $order_id = mysqli_insert_id($conn);
+        if (!$orderId) {
+            throw new Exception('The order could not be created.');
+        }
 
-        // ========================================
-        // INSERT ORDER ITEMS
-        // ========================================
-
+        /* Prepare order-item insert and stock deduction. */
         $itemStmt = mysqli_prepare(
             $conn,
-            "INSERT INTO order_items
-             (order_id, product_id, quantity, price)
-             VALUES (?, ?, ?, ?)"
+            'INSERT INTO order_items (order_id, product_id, quantity, price)
+             VALUES (?, ?, ?, ?)'
         );
-
-        // ========================================
-        // UPDATE PRODUCT STOCK
-        // ========================================
 
         $stockStmt = mysqli_prepare(
             $conn,
-            "UPDATE products
+            'UPDATE products
              SET stock = stock - ?
-             WHERE product_id = ?
-             AND stock >= ?"
+             WHERE product_id = ? AND stock >= ?'
         );
 
-        foreach ($cartItems as $item) {
+        if (!$itemStmt || !$stockStmt) {
+            throw new Exception('Could not prepare order item or stock update.');
+        }
 
-            $product_id = (int)$item['product_id'];
-            $quantity = (int)$item['quantity'];
-            $price = (float)$item['price'];
+        foreach ($verifiedItems as $item) {
+            $productId = (int) $item['product_id'];
+            $quantity = (int) $item['quantity'];
+            $price = (float) $item['price'];
 
-            // Save order item
             mysqli_stmt_bind_param(
                 $itemStmt,
-                "iiid",
-                $order_id,
-                $product_id,
+                'iiid',
+                $orderId,
+                $productId,
                 $quantity,
                 $price
             );
-
             mysqli_stmt_execute($itemStmt);
 
-            // Reduce stock
             mysqli_stmt_bind_param(
                 $stockStmt,
-                "iii",
+                'iii',
                 $quantity,
-                $product_id,
+                $productId,
                 $quantity
             );
-
             mysqli_stmt_execute($stockStmt);
 
             if (mysqli_stmt_affected_rows($stockStmt) !== 1) {
                 throw new Exception(
-                    "Could not update stock for " .
-                    $item['product_name']
+                    'Stock could not be updated for ' . $item['product_name'] . '.'
                 );
             }
         }
 
-        // ========================================
-        // COMMIT TRANSACTION
-        // ========================================
+        mysqli_stmt_close($itemStmt);
+        mysqli_stmt_close($stockStmt);
 
-        mysqli_commit($conn);
+        if (!mysqli_commit($conn)) {
+            throw new Exception('The order could not be saved.');
+        }
+        $transactionStarted = false;
 
-        // Clear cart only after successful transaction
         $_SESSION['cart'] = [];
-
         $_SESSION['order_success'] =
-            "Your order was placed successfully! Order ID: " .
-            $order_id;
+            'Order confirmed successfully. Order number: ' . $orderId .
+            '. Test payment can now be completed.';
 
-        header("Location: checkout.php");
+        header('Location: process_checkout.php');
         exit;
 
-    } catch (Throwable $e) {
+    } catch (Throwable $error) {
+        if ($transactionStarted) {
+            mysqli_rollback($conn);
+        }
 
-        // Roll back every database change
-        mysqli_rollback($conn);
-
-        $_SESSION['checkout_error'] = $e->getMessage();
-
-        header("Location: checkout.php");
+        $_SESSION['checkout_error'] = $error->getMessage();
+        header('Location: process_checkout.php');
         exit;
     }
 }
 
-// ========================================
-// DISPLAY CHECKOUT MESSAGES
-// ========================================
-
+/* =====================================
+   ONE-TIME STATUS MESSAGE
+===================================== */
 if (isset($_SESSION['order_success'])) {
     $message = $_SESSION['order_success'];
-    $messageType = "success";
+    $messageType = 'success';
     unset($_SESSION['order_success']);
-}
-
-if (isset($_SESSION['checkout_error'])) {
+} elseif (isset($_SESSION['checkout_error'])) {
     $message = $_SESSION['checkout_error'];
-    $messageType = "error";
+    $messageType = 'error';
     unset($_SESSION['checkout_error']);
 }
 
+/* =====================================
+   LOAD CART FOR DISPLAY
+===================================== */
+$items = [];
+$subtotal = 0;
+$totalQuantity = 0;
+
+foreach ($_SESSION['cart'] as $productId => $quantity) {
+    $productId = (int) $productId;
+    $quantity = (int) $quantity;
+
+    if ($productId <= 0 || $quantity <= 0) {
+        continue;
+    }
+
+    $stmt = mysqli_prepare(
+        $conn,
+        'SELECT product_id, product_name, price
+         FROM products
+         WHERE product_id = ?'
+    );
+    mysqli_stmt_bind_param($stmt, 'i', $productId);
+    mysqli_stmt_execute($stmt);
+    $product = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
+
+    if (!$product) {
+        continue;
+    }
+
+    $product['quantity'] = $quantity;
+    $product['line_total'] = (float) $product['price'] * $quantity;
+
+    $subtotal += $product['line_total'];
+    $totalQuantity += $quantity;
+    $items[] = $product;
+}
+
+$delivery = 0;
+$grandTotal = $subtotal + $delivery;
 ?>
-
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-
-    <title>Checkout</title>
-
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Confirm Order | SAKI</title>
     <link rel="stylesheet" href="../assets/css/style.css">
-
 </head>
-
 <body>
 
-<h1>Checkout</h1>
+<main class="simple-checkout-page">
 
-<h2>Review Your Order</h2>
+    <a class="simple-checkout-back" href="../products/products.php">&larr; Back to shopping</a>
 
-<div class="cart-page">
-
-    <?php if (!empty($message)): ?>
-
-        <p style="
-            color: <?php echo $messageType === 'success' ? 'green' : 'red'; ?>;
-            font-weight: bold;
-        ">
+    <?php if ($message !== ''): ?>
+        <div class="simple-checkout-message <?php echo htmlspecialchars($messageType); ?>">
             <?php echo htmlspecialchars($message); ?>
-        </p>
-
+        </div>
     <?php endif; ?>
 
+    <?php if (!empty($items)): ?>
+        <section class="simple-checkout-box">
+            <h1 class="simple-checkout-title">Checkout</h1>
+            <p class="simple-checkout-subtitle">
+                Please check your items and total before confirming.
+            </p>
 
-    <?php
+            <div class="simple-checkout-list">
+                <?php foreach ($items as $item): ?>
+                    <div class="simple-checkout-item">
+                        <div>
+                            <div class="simple-checkout-product-name">
+                                <?php echo htmlspecialchars($item['product_name']); ?>
+                            </div>
+                            <span class="simple-checkout-quantity">
+                                Quantity: <?php echo (int) $item['quantity']; ?>
+                            </span>
+                        </div>
 
-    $total = 0;
-
-    if (!empty($_SESSION['cart'])):
-
-        foreach ($_SESSION['cart'] as $id => $quantity):
-
-            $stmt = mysqli_prepare(
-                $conn,
-                "SELECT * FROM products WHERE product_id = ?"
-            );
-
-            mysqli_stmt_bind_param($stmt, "i", $id);
-            mysqli_stmt_execute($stmt);
-
-            $result = mysqli_stmt_get_result($stmt);
-            $product = mysqli_fetch_assoc($result);
-
-            if (!$product) {
-                continue;
-            }
-
-            $subtotal = $product['price'] * $quantity;
-            $total += $subtotal;
-
-    ?>
-
-        <div class="cart-item">
-
-            <div>
-
-                <h3>
-                    <?php echo htmlspecialchars($product['product_name']); ?>
-                </h3>
-
-                <p>
-                    Price: Rs.
-                    <?php echo number_format($product['price'], 2); ?>
-                </p>
-
-                <p>
-                    Subtotal: Rs.
-                    <?php echo number_format($subtotal, 2); ?>
-                </p>
-
+                        <strong class="simple-checkout-item-total">
+                            Rs. <?php echo number_format($item['line_total'], 2); ?>
+                        </strong>
+                    </div>
+                <?php endforeach; ?>
             </div>
 
+            <div class="simple-checkout-costs">
+                <div class="simple-checkout-cost-row">
+                    <span>Subtotal (<?php echo (int) $totalQuantity; ?> items)</span>
+                    <strong>Rs. <?php echo number_format($subtotal, 2); ?></strong>
+                </div>
 
-            <div class="cart-controls">
+                <div class="simple-checkout-cost-row">
+                    <span>Delivery</span>
+                    <strong class="simple-checkout-free">Free</strong>
+                </div>
 
-                <!-- Decrease Quantity -->
-                <form method="POST">
-
-                    <input type="hidden"
-                           name="product_id"
-                           value="<?php echo $id; ?>">
-
-                    <input type="hidden"
-                           name="action"
-                           value="decrease">
-
-                    <button type="submit" name="update_cart">
-                        −
-                    </button>
-
-                </form>
-
-
-                <span><?php echo $quantity; ?></span>
-
-
-                <!-- Increase Quantity -->
-                <form method="POST">
-
-                    <input type="hidden"
-                           name="product_id"
-                           value="<?php echo $id; ?>">
-
-                    <input type="hidden"
-                           name="action"
-                           value="increase">
-
-                    <button type="submit" name="update_cart">
-                        +
-                    </button>
-
-                </form>
-
-
-                <!-- Remove Product -->
-                <form method="POST">
-
-                    <input type="hidden"
-                           name="product_id"
-                           value="<?php echo $id; ?>">
-
-                    <button type="submit"
-                            name="remove"
-                            class="remove-button">
-                        Remove
-                    </button>
-
-                </form>
-
+                <div class="simple-checkout-total">
+                    <span>Total</span>
+                    <strong>Rs. <?php echo number_format($grandTotal, 2); ?></strong>
+                </div>
             </div>
 
-        </div>
-
-    <?php endforeach; ?>
-
-
-        <!-- Grand Total -->
-
-        <h2 class="cart-total">
-
-            Grand Total: Rs.
-            <?php echo number_format($total, 2); ?>
-
-        </h2>
-
-
-        <p>
-            <a href="products/products.php">
-                Continue Shopping
-            </a>
-        </p>
-
-
-        <!-- Confirm Order -->
-
-        <form method="POST">
-
-            <button type="submit"
+            <form method="POST">
+                <button
+                    type="submit"
                     name="confirm_order"
-                    class="buy-now-button">
-
-                Confirm Order
-
-            </button>
-
-        </form>
-
+                    class="simple-checkout-button"
+                >
+                    Confirm Order &amp; Test Payment
+                </button>
+            </form>
+        </section>
 
     <?php else: ?>
-
-        <p>Your cart is empty.</p>
-
-        <p>
-            <a href="products/products.php">
-                Go Shopping
-            </a>
-        </p>
-
+        <section class="simple-checkout-empty">
+            <h2>Your cart is empty</h2>
+            <p>Add products to your cart before confirming an order.</p>
+            <a href="../products/products.php">Continue shopping &rarr;</a>
+        </section>
     <?php endif; ?>
 
-</div>
+</main>
 
 </body>
 </html>
