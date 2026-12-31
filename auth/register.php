@@ -11,6 +11,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $name = trim($_POST['name']);
     $email = trim($_POST['email']);
     $password = $_POST['password'];
+    $confirmPassword = $_POST['confirm_password'] ?? '';
+
+    if ($password !== $confirmPassword) {
+        $message = 'Your passwords do not match.';
+    } else {
 
     // Check if email already exists
     $check = $conn->prepare(
@@ -53,13 +58,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $message = "Registration failed!";
         }
     }
+    }
 }
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Register</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account | SAKI</title>
     <link rel="stylesheet" href="../assets/css/style.css">
 </head>
 
@@ -67,13 +75,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <div class="auth-container">
 
-        <div class="auth-logo"></div>
+        <a class="auth-logo" href="../products/products.php">SAKI<span>SAFE &amp; KIND.</span></a>
 
-        <h2>Register for New Glow</h2>
+        <h2>You want that glow? Create your SAKI!</h2><br>
 
-        <p class="auth-subtitle">
-            Join us and discover your skincare essentials.
-        </p>
+
 
         <?php if (!empty($message)) { ?>
             <div class="auth-message">
@@ -109,7 +115,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             <label>Confirm Password</label>
             <input
                 type="password"
-                name="password"
+                name="confirm_password"
                 placeholder="Confirm your password"
                 required
             >       
