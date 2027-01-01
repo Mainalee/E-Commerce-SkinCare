@@ -2,6 +2,7 @@
 <?php
 session_start();
 require_once '../config/database.php';
+require_once '../track_visitor.php';
 
 // Initialize cart
 if (!isset($_SESSION['cart'])) {
@@ -56,6 +57,17 @@ $images = [
 ];
 
 $cartCount = array_sum($_SESSION['cart']);
+
+// SEO settings
+if ($search !== '') {
+    $pageTitle = "Search Results for " . $search . " | SAKI";
+    $metaDescription = "Explore skincare products matching " . $search . " at SAKI Skincare Marketplace.";
+} else {
+    $pageTitle = "Skincare Products | SAKI Marketplace";
+    $metaDescription = "Explore our skincare collection at SAKI. Find cleansers, moisturizers, serums, sunscreens and more.";
+}
+
+$metaKeywords = "skincare products, face wash, cleanser, moisturizer, sunscreen, serum, SAKI";
 ?>
 
 <!DOCTYPE html>
@@ -64,36 +76,41 @@ $cartCount = array_sum($_SESSION['cart']);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SAKI | Skincare Marketplace</title>
+
+    <!-- SEO Meta Tags -->
+    <title><?php echo htmlspecialchars($pageTitle); ?></title>
+
+    <meta name="description"
+          content="<?php echo htmlspecialchars($metaDescription); ?>">
+
+    <meta name="keywords"
+          content="<?php echo htmlspecialchars($metaKeywords); ?>">
+
     <link rel="stylesheet" href="../assets/css/style.css">
 </head>
-
+<script src="/Sadhana(046)/js/analytics.js" defer></script>
 <body class="products-page">
 
-<!-- SAKI brand panel -->
 <!-- Fixed SAKI Navigation -->
 <header class="shop-header">
     <div class="shop-navbar">
 
-        <!-- Left Description -->
         <div class="nav-description nav-left">
             <span class="nav-label">YOUR DAILY DOSE OF GLOW</span>
             <p>Your favourite skincare, all in one place</p>
         </div>
 
-        <!-- Center Brand -->
         <div class="nav-brand">
             <h1>SAKI</h1>
             <span>SAFE &amp; KIND.</span>
         </div>
 
-        <!-- Navigation Links -->
         <nav class="nav-links">
-             <a href="../index.php" class="nav-link">Home</a>
+            <a href="../index.php" class="nav-link">Home</a>
 
             <a href="products.php" class="nav-link active">Products</a>
 
-            <a href="../cart/cart.php" class="nav-link">Cart </a>
+            <a href="../cart/cart.php" class="nav-link">Cart</a>
 
             <a href="../auth/login.php" class="nav-link">Login</a>
 
@@ -107,10 +124,10 @@ $cartCount = array_sum($_SESSION['cart']);
 
 <!-- Products Section -->
 <main class="shop-container">
+
     <div class="shop-heading shop-heading-centered">
         <span class="section-label">EXPLORE OUR COLLECTION</span>
         <h2>Our Products</h2>
-    
     </div>
 
     <!-- Search and Filter -->
@@ -168,11 +185,11 @@ $cartCount = array_sum($_SESSION['cart']);
                         <span class="product-category">
                             <?php echo htmlspecialchars($row['category_name']); ?>
                         </span>
-
-                        <h3>
-                            <?php echo htmlspecialchars($row['product_name']); ?>
-                        </h3>
-
+<h3>
+                         <a href="product_details.php?id=<?php echo (int)$row['product_id']; ?>">
+        <?php echo htmlspecialchars($row['product_name']); ?>
+    </a>
+</h3>
                         <p class="product-description">
                             <?php echo htmlspecialchars($row['description']); ?>
                         </p>
@@ -182,12 +199,18 @@ $cartCount = array_sum($_SESSION['cart']);
                         </div>
 
                         <p class="product-stock">
+
                             <?php if ($row['stock'] > 0) { ?>
+
                                 <span class="stock-dot"></span>
                                 In Stock: <?php echo (int)$row['stock']; ?>
+
                             <?php } else { ?>
+
                                 <span class="out-of-stock">Out of Stock</span>
+
                             <?php } ?>
+
                         </p>
 
                     </div>

@@ -1,4 +1,3 @@
-
 <?php
 require_once '../config/database.php';
 
@@ -14,7 +13,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $password = $_POST['password'];
 
     $stmt = $conn->prepare(
-        "SELECT * FROM users WHERE email = ?"
+        "SELECT user_id, full_name, email, password_hash
+         FROM users
+         WHERE email = ?"
     );
 
     $stmt->bind_param("s", $email);
@@ -22,26 +23,18 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     $result = $stmt->get_result();
 
-    if ($result->num_rows == 1) {
+    if ($result->num_rows === 1) {
 
         $user = $result->fetch_assoc();
 
-        // Verify hashed password
-        if (password_verify($password, $user['password'])) {
+        if (password_verify($password, $user['password_hash'])) {
 
             session_regenerate_id(true);
 
-            $_SESSION['user_id'] = $user['id'];
-            $_SESSION['name'] = $user['name'];
-            $_SESSION['role'] = $user['role'];
+            $_SESSION['user_id'] = $user['user_id'];
+            $_SESSION['name'] = $user['full_name'];
 
-            // Redirect according to role
-            if ($user['role'] == 'admin') {
-                header("Location: ../admin/dashboard.php");
-            } else {
-                header("Location: ../customer/dashboard.php");
-            }
-
+            header("Location: ../index.php");
             exit();
 
         } else {
@@ -51,13 +44,17 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     } else {
         $message = "Invalid email or password!";
     }
+
+    $stmt->close();
 }
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Login</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | SAKI</title>
     <link rel="stylesheet" href="../assets/css/style.css">
 </head>
 
@@ -65,7 +62,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <div class="auth-container">
 
-        <div class="auth-logo"> </div>
+        <a class="auth-logo" href="../index.php">
+            SAKI<span>SAFE &amp; KIND.</span>
+        </a>
 
         <h2>Welcome Back!</h2>
 

@@ -6,7 +6,7 @@ $conn = mysqli_connect(
     "root",
     "",
     "skincare_db",
-    3307
+    3306
 );
 
 if (!$conn) {

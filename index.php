@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/config/database.php';
-
+require_once __DIR__ . '/track_visitor.php';
 // The database connection file starts the session, but keep this page safe
 // if the project later uses a different connection bootstrap.
 if (session_status() === PHP_SESSION_NONE) {
@@ -134,7 +134,7 @@ if ($categoryResult) {
     </style>
 
 </head>
-
+<script src="/Sadhana(046)/js/analytics.js" defer></script>
 <body class="home-page">
 <header class="home-header">
     

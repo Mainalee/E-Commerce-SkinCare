@@ -21,7 +21,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // Check if email already exists
     $check = $conn->prepare(
-        "SELECT id FROM users WHERE email = ?"
+       "SELECT user_id FROM users WHERE email = ?"
     );
 
     $check->bind_param("s", $email);
@@ -42,7 +42,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         // Insert new user
         $stmt = $conn->prepare(
-            "INSERT INTO users (name, email, password)
+            "INSERT INTO users (full_name, email, password_hash)
              VALUES (?, ?, ?)"
         );
 

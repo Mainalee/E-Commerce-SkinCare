@@ -112,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_order'])) {
         /* Prepare order-item insert and stock deduction. */
         $itemStmt = mysqli_prepare(
             $conn,
-            'INSERT INTO order_items (order_id, product_id, quantity, price)
+            'INSERT INTO order_items (order_id, product_id, quantity, unit_price)
              VALUES (?, ?, ?, ?)'
         );
 
@@ -130,7 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_order'])) {
         foreach ($verifiedItems as $item) {
             $productId = (int) $item['product_id'];
             $quantity = (int) $item['quantity'];
-            $price = (float) $item['price'];
+            $price = (float) $item['unit_price'];
 
             mysqli_stmt_bind_param(
                 $itemStmt,
@@ -161,18 +161,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['confirm_order'])) {
         mysqli_stmt_close($itemStmt);
         mysqli_stmt_close($stockStmt);
 
-        if (!mysqli_commit($conn)) {
-            throw new Exception('The order could not be saved.');
-        }
-        $transactionStarted = false;
+        mysqli_commit($conn);
 
-        $_SESSION['cart'] = [];
-        $_SESSION['order_success'] =
-            'Order confirmed successfully. Order number: ' . $orderId .
-            '. Test payment can now be completed.';
+// Clear the shopping cart
+$_SESSION['cart'] = [];
 
-        header('Location: process_checkout.php');
-        exit;
+// Store the order ID for payment processing
+$_SESSION['pending_order_id'] = $orderId;
+
+// Redirect to the dummy payment gateway
+header("Location: payment.php");
+exit;
 
     } catch (Throwable $error) {
         if ($transactionStarted) {
