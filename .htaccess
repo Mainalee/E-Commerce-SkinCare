@@ -1,0 +1,10 @@
+
+RewriteEngine On
+
+RewriteRule ^sitemap\.xml$ sitemap.php [L]
+
+# Redirect login and registration to HTTPS
+RewriteCond %{HTTPS} !=on
+RewriteCond %{REQUEST_URI} ^/skincare/E-Commerce-SkinCare/auth/(login|register)\.php$ [NC,OR]
+RewriteCond %{REQUEST_URI} ^/skincare/E-Commerce-SkinCare/(checkout|payment|products|cart)(/.*|\.php)?$ [NC]
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=302,L]

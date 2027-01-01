@@ -1,0 +1,53 @@
+/* Newsletter Section */
+.newsletter-section {
+    background: #eaf3ed;
+    padding: 55px 20px;
+    text-align: center;
+    margin-top: 50px;
+}
+
+.newsletter-section h2 {
+    color: #315f49;
+    font-size: 30px;
+    margin-bottom: 12px;
+}
+
+.newsletter-section p {
+    color: #555;
+    margin-bottom: 25px;
+}
+
+.newsletter-section form {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    max-width: 500px;
+    margin: auto;
+}
+
+.newsletter-section input {
+    flex: 1;
+    min-width: 0;
+    padding: 13px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+.newsletter-section button {
+    background: #315f49;
+    color: white;
+    border: none;
+    padding: 13px 25px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.newsletter-section button:hover {
+    background: #244936;
+}
+
+@media (max-width: 500px) {
+    .newsletter-section form {
+        flex-direction: column;
+    }
+}
